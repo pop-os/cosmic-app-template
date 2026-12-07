@@ -1,3 +1,5 @@
+mod cargo 'cargo.just'
+
 # Name of the application's binary.
 name := '{{ project-name }}'
 # The unique ID of the application.
@@ -29,36 +31,31 @@ icon-svg-dst := icons-dst / 'scalable' / 'apps'
 default: build-release
 
 # Runs `cargo clean`
-clean:
-    cargo clean
-
-# Removes vendored dependencies
-clean-vendor:
-    rm -rf .cargo vendor vendor.tar
+clean: cargo::clean
 
 # `cargo clean` and removes vendored dependencies
-clean-dist: clean clean-vendor
+clean-dist: cargo::clean-dist
 
 # Compiles with debug profile
-build-debug *args:
-    cargo build --locked {{args}}
+build-debug *args: (cargo::build-debug args)
 
 # Compiles with release profile
-build-release *args: (build-debug '--release' args)
+build-release *args: (cargo::build-release args)
 
 # Compiles release profile with vendored dependencies
-build-vendored *args: vendor-extract (build-release '--frozen --offline' args)
+build-vendored *args: cargo::vendor-extract (cargo::build-vendored args)
+
+# Run the application for testing purposes
+run *args: (cargo::run args)
 
 # Runs a clippy check
-check *args:
-    cargo clippy --all-features --locked {{args}} -- -W clippy::pedantic
+check *args: (cargo::check args)
+
+# Runs tests
+test *args: (cargo::test args)
 
 # Runs a clippy check with JSON message format
 check-json: (check '--message-format=json')
-
-# Run the application for testing purposes
-run *args:
-    env RUST_BACKTRACE=full cargo run --release --locked {{args}}
 
 # Installs files
 install:
@@ -72,17 +69,10 @@ uninstall:
     rm {{bin-dst}} {{desktop-dst}} {{icon-svg-dst}}
 
 # Vendor dependencies locally
-vendor:
-    mkdir -p .cargo
-    cargo vendor | head -n -1 > .cargo/config.toml
-    echo 'directory = "vendor"' >> .cargo/config.toml
-    tar pcf vendor.tar vendor
-    rm -rf vendor
+vendor: cargo::vendor
 
 # Extracts vendored dependencies
-vendor-extract:
-    rm -rf vendor
-    tar pxf vendor.tar
+vendor-extract: cargo::vendor-extract
 
 # Bump cargo version, create git commit, and create tag
 tag version:
